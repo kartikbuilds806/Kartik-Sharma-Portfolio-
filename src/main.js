@@ -65,18 +65,35 @@ function setupSoundHooks() {
   }
 }
 
+// Customize this with your Make.com webhook URL
+const webhookUrl = 'https://hook.eu1.make.com/gzevh62q0vrhy1gsfdvebeim4vahqfei';
+
 /**
- * Manages form validators and handles simulated server submission 
+ * Manages form validators and handles Make.com webhook submission 
  * with a futuristic UI response and celebration confetti.
  */
 function setupContactForm() {
   const form = document.getElementById('contact-form');
   const submitBtn = document.getElementById('submit-btn');
-
   if (!form || !submitBtn) return;
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
+
+    // Collect form data
+    const formData = {
+      name: form.querySelector('[name="name"]').value.trim(),
+      email: form.querySelector('[name="email"]').value.trim(),
+      subject: form.querySelector('[name="subject"]').value.trim(),
+      message: form.querySelector('[name="message"]').value.trim(),
+      submittedAt: new Date().toISOString(),
+    };
+
+    // Basic client-side validation
+    if (!formData.name || !formData.email || !formData.message) {
+      alert('Please fill in all required fields.');
+      return;
+    }
 
     // Change button status to transmitting
     const originalText = submitBtn.innerHTML;
@@ -93,31 +110,49 @@ function setupContactForm() {
       if (count >= 3) clearInterval(interval);
     }, 150);
 
-    // Simulate cyber packet transmit delay
-    setTimeout(() => {
-      // Confetti burst!
+    try {
+      const response = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      });
+
+      clearInterval(interval); // stop click sounds if still running
+
+      if (!response.ok) {
+        throw new Error(`Webhook responded with status ${response.status}`);
+      }
+
+      // Success state
       triggerConfetti();
-
-      // Clear fields
       form.reset();
-
-      // Show success state on button
       submitBtn.innerHTML = `Message Sent ✔`;
-      submitBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)'; // Emerald Green
+      submitBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #059669 100%)';
       submitBtn.style.boxShadow = '0 0 25px rgba(16, 185, 129, 0.5)';
-
-      // Trigger burst on quantum core
       window.dispatchEvent(new CustomEvent('core-click'));
 
-      // Revert button after 3.5 seconds
+    } catch (error) {
+      clearInterval(interval);
+      console.error('Contact form submission failed:', error);
+
+      // Error state on button
+      submitBtn.innerHTML = `Failed to Send ✖`;
+      submitBtn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+      submitBtn.style.boxShadow = '0 0 25px rgba(239, 68, 68, 0.5)';
+
+      alert('Something went wrong sending your message. Please try again or email me directly.');
+
+    } finally {
+      // Revert button after 3.5 seconds regardless of outcome
       setTimeout(() => {
         submitBtn.disabled = false;
         submitBtn.innerHTML = originalText;
         submitBtn.style.background = '';
         submitBtn.style.boxShadow = '';
       }, 3500);
-
-    }, 1500);
+    }
   });
 }
 
